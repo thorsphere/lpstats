@@ -1,69 +1,59 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats
 
-// Import package fmt as well as tserr
+// Import packages
 import (
-	"fmt" // fmt
+	"fmt"  // Import the fmt package to format slice indexes in errors.
+	"maps" // Import the maps package to compare map entries.
 
-	"github.com/thorsphere/tserr" // tserr
+	"github.com/thorsphere/tserr" // Import the tserr package for comparison errors.
 )
 
-// NearEqual returns whether a and b near equal with the maximum absolute difference maxDiff.
-// It returns true if the absolute value of the difference of a and b equals or is lower than maxDiff.
-// It returns false if the absolute value of the difference of a and b is higher than maxDiff.
-func NearEqual[T Floating](a, b, maxDiff T) bool {
+// NearEqual reports whether the absolute difference between a and b is at most
+// the magnitude of maxDiff. It reports false if the difference or maxDiff is NaN.
+func NearEqual[T Float](a, b, maxDiff T) bool {
+	// Compare the magnitudes so negative differences and tolerances are accepted.
 	return Abs(a-b) <= Abs(maxDiff)
 }
 
-// EqualS returns an error if signed integer slices x and y are not equal in length and in their values.
-// If signed integer slices x and y are equal in length and all of their values, EqualS returns nil.
-// If x or y are nil, EqualS returns an error.
-func EqualS[T Sinteger](x, y []T) error {
-	// Return an error if x is nil
+// EqualS returns nil if x and y are non-nil signed integer slices with the same
+// length and elements in the same order. It returns an error otherwise.
+func EqualS[T SignedInteger](x, y []T) error {
+	// Reject a nil x even when y is also nil.
 	if x == nil {
+		// Identify the missing argument.
 		return tserr.NotExistent("x")
 	}
-	// Return an error if y is nil
+	// Reject a nil y even when x is empty.
 	if y == nil {
+		// Identify the missing argument.
 		return tserr.NotExistent("y")
 	}
-	// Return an error, if the length of x and y are not equal
+	// Check that corresponding indexes exist in both slices.
 	if len(x) != len(y) {
+		// Report the actual length of y and the expected length from x.
 		return tserr.EqualInt(&tserr.EqualIntArgs{Var: "Length of y", Actual: int64(len(y)), Want: int64(len(x))})
 	}
-	// Iterate over range of x
+	// Compare the slices in index order.
 	for i, v := range x {
-		// Compare v = x[i] with y[i]
+		// Check the elements at the current index.
 		if v != y[i] {
-			// Return an error, if v = x[i] and y[i] are not equal
+			// Report the first differing index and its values.
 			return tserr.EqualInt(&tserr.EqualIntArgs{Var: fmt.Sprintf("y[%d]", i), Actual: int64(y[i]), Want: int64(v)})
 		}
 	}
+	// Report equality, including for two non-nil empty slices.
 	return nil
 }
 
-// EqualStrMaps returns an error if maps a and b are not equal in length and in their values.
-// If maps a and b are equal in length and all of their values, EqualStrMaps returns true.
-// If a and b are nil, EqualStrMaps returns true.
+// EqualStrMaps reports whether a and b contain the same key-value pairs.
+// A nil map is equivalent to an empty map.
 func EqualStrMaps(a, b map[string]string) bool {
-	// Check if a and b are nil
-	if a == nil && b == nil {
-		return true
-	}
-	// Check if a and b have the same length
-	if len(a) != len(b) {
-		// If they have different lengths, they are not equal
-		return false
-	}
-	// Iterate over range of a
-	for k, v := range a {
-		// Check if key k is in b and if value v is equal to b[k]
-		if bv, ok := b[k]; !ok || bv != v {
-			return false
-		}
-	}
-	// If we get here, all keys in a are in b and all values in b are in a
-	return true
+	// Compare entries, including key presence when a value is empty.
+	return maps.Equal(a, b)
 }
