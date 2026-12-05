@@ -60,7 +60,7 @@ func VarianceU[T Number](a, b T) float64 {
 }
 
 // VarianceN returns the variance of a fair n-sided die as float64.
-func VarianceN[T Uinteger](n T) float64 {
+func VarianceN[T UnsignedInteger](n T) float64 {
 	// Apply the variance formula for uniformly distributed faces numbered 1 through n.
 	return (Square(n) - 1) / 12
 }
