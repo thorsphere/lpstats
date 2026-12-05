@@ -1,34 +1,40 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats
 
-// Number constraints types to all number types
+// Number is the constraint for integer and floating-point types, excluding
+// uintptr and complex types. It includes named types with a supported underlying type.
 type Number interface {
-	Integer | Floating
+	Integer | Float
 }
 
-// Signed constraints types to signed number types
+// Signed is the constraint for signed integer and floating-point types.
 type Signed interface {
-	Floating | Sinteger
+	Float | SignedInteger
 }
 
-// Integer constraints types to signed and unsigned integer types
+// Integer is the constraint for signed and unsigned integer types other than uintptr.
 type Integer interface {
-	Sinteger | Uinteger
+	SignedInteger | UnsignedInteger
 }
 
-// Sinteger constraints types to signed integer types
-type Sinteger interface {
+// SignedInteger is the constraint for types with underlying type int, int8, int16,
+// int32, or int64.
+type SignedInteger interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64
 }
 
-// Uinteger constraints types to unsigned integer types
-type Uinteger interface {
+// UnsignedInteger is the constraint for types with underlying type uint, uint8,
+// uint16, uint32, or uint64. It does not include uintptr.
+type UnsignedInteger interface {
 	~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64
 }
 
-// Floating constraints types to floating types
-type Floating interface {
+// Float is the constraint for types with underlying type float32 or float64.
+type Float interface {
 	~float32 | ~float64
 }
