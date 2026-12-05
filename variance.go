@@ -1,57 +1,66 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats
 
-// Import package tserr
+// Import packages
 import (
-	"github.com/thorsphere/tserr" // tserr
+	"github.com/thorsphere/tserr" // Import the tserr package for validation and operation errors.
 )
 
-// Variance returns the variance of discrete value array x as float64. It returns zero and an error
-// if x is empty or if the calculation of the arithmetic mean fails.
+// Variance returns the population variance of x as float64, dividing by len(x).
+// It returns zero and an error if x is nil or empty.
 func Variance[T Number](x []T) (float64, error) {
-	// Return an error if x is empty
+	// Reject nil and empty slices.
 	if len(x) == 0 {
-		return float64(0), tserr.Empty("x")
+		// Return zero and a validation error.
+		return 0, tserr.Empty("x")
 	}
-	var (
-		mean, vari float64
-		err        error
-	)
-	// Retrieve arithmetic mean of x
-	if mean, err = ArithmeticMean(x); err != nil {
-		// Return zero and an error if arithmetic mean fails
-		return float64(0), tserr.Op(&tserr.OpArgs{Op: "ArithmeticMean", Fn: "x", Err: err})
+	// Calculate the population mean.
+	mean, err := ArithmeticMean(x)
+	// Preserve any error from the mean calculation.
+	if err != nil {
+		// Return zero and include the operation that failed.
+		return 0, tserr.Op(&tserr.OpArgs{Op: "ArithmeticMean", Fn: "x", Err: err})
 	}
-	// Calculate and return the arithmetic mean
-	for i := range x {
-		vari += Square(float64(x[i]) - mean)
+	// Initialize the sum of squared deviations.
+	var squaredDeviations float64
+	// Accumulate the squared deviation of each value from the mean.
+	for _, value := range x {
+		// Convert to float64 before subtracting the mean.
+		squaredDeviations += Square(float64(value) - mean)
 	}
-	return vari / float64(len(x)), nil
+	// Divide by the population size.
+	return squaredDeviations / float64(len(x)), nil
 }
 
-// VarianceU returns the variance of the uniform distribution in the interval [a,b] as float64. If b is greater than a
-// it returns the variance of the uniform distribution in the interval [b,a].
+// VarianceU returns the variance of the continuous uniform distribution between
+// a and b as float64. The endpoints may be supplied in either order.
 func VarianceU[T Number](a, b T) float64 {
-	// l for lower bound and u for upper bound of interval [l,u]
-	var l, u T
-	// Define interval of the uniform distribution
+	// Put the endpoints in ascending order.
 	if a > b {
-		// Interval is [b,a]
-		l = b
-		u = a
-	} else {
-		// Interval is [a,b]
-		l = a
-		u = b
+		// Swap the endpoints without changing their type.
+		a, b = b, a
 	}
-	// Calculate and return the variance
-	return float64(Square(u-l)) / float64(12)
+	// Hold the interval width in the result type.
+	var width float64
+	// Widen before subtracting if a negative lower endpoint and nonnegative upper endpoint could overflow T.
+	if a < 0 && b >= 0 {
+		// Subtract the original endpoints in float64.
+		width = float64(b) - float64(a)
+	} else {
+		// Subtract first so close large integers do not round to the same endpoint.
+		width = float64(b - a)
+	}
+	// Divide before multiplying so a representable variance does not overflow while squaring.
+	return (width / 12) * width
 }
 
-// VarianceN returns the Variance of an n-sided die as float64.
+// VarianceN returns the variance of a fair n-sided die as float64.
 func VarianceN[T Uinteger](n T) float64 {
-	// Calculate and return the variance
-	return (Square(n) - float64(1)) / float64(12)
+	// Apply the variance formula for uniformly distributed faces numbered 1 through n.
+	return (Square(n) - 1) / 12
 }
