@@ -70,7 +70,7 @@ func testfa[T lpstats.Number](t *testing.T, a []T, w float64, f func([]T) (float
 }
 
 // testfb reports a test failure if f returns a value other than w for a, b, and maxDiff.
-func testfb[T lpstats.Floating](t *testing.T, a, b *T, w bool, f func(*T, *T, T) bool) {
+func testfb[T lpstats.Float](t *testing.T, a, b *T, w bool, f func(*T, *T, T) bool) {
 	// Attribute failures to the caller.
 	t.Helper()
 	// Check the result using the shared absolute tolerance.
