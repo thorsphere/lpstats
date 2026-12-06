@@ -69,17 +69,6 @@ func testfa[T lpstats.Number](t *testing.T, a []T, w float64, f func([]T) (float
 	return err
 }
 
-// testfb reports a test failure if f returns a value other than w for a, b, and maxDiff.
-func testfb[T lpstats.Float](t *testing.T, a, b *T, w bool, f func(*T, *T, T) bool) {
-	// Attribute failures to the caller.
-	t.Helper()
-	// Check the result using the shared absolute tolerance.
-	if got := f(a, b, T(maxDiff)); got != w {
-		// Report both boolean values directly.
-		t.Errorf("f(a, b, %g) = %t; want %t", maxDiff, got, w)
-	}
-}
-
 // matchesFloat reports whether got and want are equal or within maxDiff of each other.
 // It accepts matching infinities and rejects NaN.
 func matchesFloat(got, want float64) bool {
