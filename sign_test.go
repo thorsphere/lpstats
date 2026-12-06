@@ -1,47 +1,73 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats_test
 
-// Import package testing
+// Import packages
 import (
-	"testing" // testing
+	"math"    // Import the math package for floating-point edge cases and integer limits.
+	"testing" // Import the testing package for unit tests.
 
-	"github.com/thorsphere/lpstats" // lpstats
+	"github.com/thorsphere/lpstats" // Import the lpstats package for Sign.
 )
 
-// TestSignfp tests the result of Sign for a positive float64. If the result of Sign does not
-// equal +1, the test fails.
-func TestSignfp(t *testing.T) {
-	testf(t, 10 /*a*/, 1 /*w*/, lpstats.Sign[float64])
+// TestSignFloat64 verifies Sign for finite values, signed zeros, infinities, and NaN.
+func TestSignFloat64(t *testing.T) {
+	// Define sign expectations for ordinary and special floating-point values.
+	tests := []struct {
+		name string  // The subtest name.
+		in   float64 // The input to Sign.
+		want float64 // The expected result, including its sign bit.
+	}{
+		{name: "positive", in: 10, want: 1},
+		{name: "negative", in: -10, want: -1},
+		{name: "positive zero", in: 0, want: 0},
+		{name: "negative zero", in: math.Copysign(0, -1), want: 0},
+		{name: "positive infinity", in: math.Inf(1), want: 1},
+		{name: "negative infinity", in: math.Inf(-1), want: -1},
+		{name: "NaN", in: math.NaN(), want: 1},
+	}
+	// Check each input independently.
+	for _, tt := range tests {
+		// Run the case as a named subtest.
+		t.Run(tt.name, func(t *testing.T) {
+			// Compute the sign of the input.
+			got := lpstats.Sign(tt.in)
+			// Compare the exact result, distinguishing positive and negative zero.
+			if math.Float64bits(got) != math.Float64bits(tt.want) {
+				// Report the unexpected result.
+				t.Errorf("Sign(%v) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
 }
 
-// TestSignfz tests the result of Sign for the zero float64. If the result of Sign does not
-// equal 0, the test fails.
-func TestSignfz(t *testing.T) {
-	testf(t, 10 /*a*/, 1 /*w*/, lpstats.Sign[float64])
-}
-
-// TestSignfn tests the result of Sign for a negative float64. If the result of Sign does not
-// equal -1, the test fails.
-func TestSignfn(t *testing.T) {
-	testf(t, -10 /*a*/, -1 /*w*/, lpstats.Sign[float64])
-}
-
-// TestSignip tests the result of Sign for a positive integer. If the result of Sign does not
-// equal +1, the test fails.
-func TestSignip(t *testing.T) {
-	testi(t, 10 /*a*/, 1 /*w*/, lpstats.Sign[int64])
-}
-
-// TestSigniz tests the result of Sign for the zero integer. If the result of Sign does not
-// equal 0, the test fails.
-func TestSigniz(t *testing.T) {
-	testi(t, 0 /*a*/, 0 /*w*/, lpstats.Sign[int64])
-}
-
-// TestSignin tests the result of Sign for a negative integer. If the result of Sign does not
-// equal -1, the test fails.
-func TestSignin(t *testing.T) {
-	testi(t, -10 /*a*/, -1 /*w*/, lpstats.Sign[int64])
+// TestSignInt64 verifies Sign for zero and the limits of int64.
+func TestSignInt64(t *testing.T) {
+	// Define sign expectations at the integer limits and at zero.
+	tests := []struct {
+		name string // The subtest name.
+		in   int64  // The input to Sign.
+		want int64  // The expected result.
+	}{
+		{name: "maximum", in: math.MaxInt64, want: 1},
+		{name: "zero", in: 0, want: 0},
+		{name: "minimum", in: math.MinInt64, want: -1},
+	}
+	// Check each input independently.
+	for _, tt := range tests {
+		// Run the case as a named subtest.
+		t.Run(tt.name, func(t *testing.T) {
+			// Compute the sign of the input.
+			got := lpstats.Sign(tt.in)
+			// Check the result exactly.
+			if got != tt.want {
+				// Report the unexpected result.
+				t.Errorf("Sign(%v) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
 }
