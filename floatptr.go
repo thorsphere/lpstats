@@ -1,65 +1,60 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats
 
-// Import the fmt package for formatting strings
+// Import packages
 import (
-	"fmt"
+	"fmt" // Import the fmt package for fixed-point formatting.
 )
 
-const (
-	// MaxPrecision is the maximum number of decimal places for formatting.
-	maxPrecision = 10
-)
+// maxPrecision is the maximum number of decimal places used by FmtFloatPtr.
+const maxPrecision = 10
 
-// FmtFloatPtr formats a pointer to a number as a string with the specified precision.
-// It returns "nil" if the pointer is nil.
-func FmtFloatPtr[T Floating](a *T, prec int) string {
-	// Return "nil" if a is nil
+// FmtFloatPtr returns "nil" if a is nil. Otherwise it formats *a with the
+// fmt %f verb and prec decimal places, with prec clamped to [0, 10].
+func FmtFloatPtr[T Float](a *T, prec int) string {
+	// Check for nil before dereferencing a.
 	if a == nil {
+		// Represent an absent value explicitly.
 		return "nil"
 	}
-	// Set the precision to 0 if it is less than 0
-	if prec < 0 {
-		prec = 0
-	} else if prec > maxPrecision { // Set the precision to MaxPrecision if it is greater than MaxPrecision
-		prec = maxPrecision
-	}
-	// Format the value pointed to by a with the given precision and return it as a string
+	// Limit the number of decimal places to the supported range.
+	prec = min(max(prec, 0), maxPrecision)
+	// Format the pointed-to value without converting its type.
 	return fmt.Sprintf("%.*f", prec, *a)
 }
 
-// NearEqualFloatPtr returns whether two pointers to numbers are equal within a specified maximum absolute difference maxDiff.
-// It returns true if both pointers are nil, or if both pointers are non-nil and the absolute difference of the values they point to is less than or equal to maxDiff.
-// It returns false if one pointer is nil and the other is not, or if both pointers are non-nil and the absolute difference of the values they point to is greater than maxDiff.
-func NearEqualFloatPtr[T Floating](a, b *T, maxDiff T) bool {
-	// If both pointers are nil, they are considered equal
-	if a == nil && b == nil {
-		return true
-	}
-	// If one pointer is nil and the other is not, they are not equal
+// NearEqualFloatPtr reports whether a and b are both nil or both non-nil and
+// their values satisfy NearEqual. For non-nil pointers, the comparison uses
+// the magnitude of maxDiff and reports false if the difference or maxDiff is NaN.
+func NearEqualFloatPtr[T Float](a, b *T, maxDiff T) bool {
+	// Handle nil pointers before comparing values.
 	if a == nil || b == nil {
-		return false
+		// With at least one nil pointer, equality requires both to be nil.
+		return a == b
 	}
-	// If both pointers are non-nil, compare the values they point to using NearEqual with the specified maxDiff
+	// Apply the same tolerance rules as the value comparison.
 	return NearEqual(*a, *b, maxDiff)
 }
 
-// PtrFloat returns a pointer to a number.
-func PtrFloat[T Floating](a T) *T {
+// PtrFloat returns a pointer to an independent copy of a.
+func PtrFloat[T Float](a T) *T {
+	// Return the address of the by-value parameter.
 	return &a
 }
 
-// CopyFloatPtr returns a copy of a pointer to a number.
-// It returns nil if p is nil.
-func CopyFloatPtr[T Floating](p *T) *T {
-	// Return nil if p is nil
+// CopyFloatPtr returns nil if p is nil; otherwise it returns a pointer to an
+// independent copy of *p.
+func CopyFloatPtr[T Float](p *T) *T {
+	// Check for nil before dereferencing p.
 	if p == nil {
+		// Preserve an absent value.
 		return nil
 	}
-	// Create a new value of type T and copy the value pointed to by p into it
-	v := *p
-	// Return a pointer to the new value
-	return &v
+	// Copy the pointed-to value into independent storage.
+	return PtrFloat(*p)
 }
