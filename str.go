@@ -1,17 +1,22 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats
 
+// Import packages
 import (
-	"fmt"
-	"strings"
+	"fmt"     // Import the fmt package to format error details.
+	"strings" // Import the strings package to detect format flags.
 
-	"github.com/thorsphere/tserr"
+	"github.com/thorsphere/tserr" // Import the tserr package for format errors.
 )
 
-// PtrStr returns a pointer to a string.
+// PtrStr returns a pointer to a copy of a.
 func PtrStr(a string) *string {
+	// Return the address of the local copy.
 	return &a
 }
 
@@ -45,50 +50,67 @@ func EqualStrPtr(a, b *string) bool {
 	return *a == *b
 }
 
-// CountArgs returns the number of arguments that must be passed to a function
-// of the fmt package (e.g. Sprintf) to fill all verbs in the format string s.
-// A literal %% is not counted. Flags, width and precision (e.g. %-08.3f) belong
-// to one verb. A width or precision of * consumes an additional argument.
-// Explicit argument indexes of the form [n] are taken into account; CountArgs
-// returns the highest one-based argument index referenced by s. It returns an
-// error if s contains a malformed verb, i.e. a verb that fmt would render as
-// %!(NOVERB) or %!(BADINDEX).
+// CountArgs returns the highest one-based argument position consumed by the
+// fmt format string s, or zero if no arguments are consumed. An explicit index
+// [n] sets the position of the next argument. A percent verb consumes no
+// argument, but each * for width or precision does. CountArgs returns zero and
+// an error for detected syntax errors and does not validate argument types.
 func CountArgs(s string) (int, error) {
 	var (
-		n          int  // highest one-based argument index referenced so far
-		argNum     int  // zero-based index of the next argument, as tracked by fmt
-		afterIndex bool // the previous item in the format was an index like [3]
+		n      int // highest one-based argument position consumed so far
+		argNum int // zero-based position of the next argument
 	)
 	// invalid returns an InvalidFormat error for format string s.
 	// The detail describes the format problem; format may contain verbs
 	// filled by the optional arguments a.
 	invalid := func(format string, a ...any) error {
+		// Include the full format string and the specific problem in the error.
 		return tserr.InvalidFormat(&tserr.InvalidFormatArgs{
 			F:      "format string",
 			Value:  s,
 			Detail: fmt.Sprintf(format, a...),
 		})
 	}
+	// digits scans the decimal field starting at i and returns its value,
+	// the next byte position, and whether the field fits fmt's numeric limit.
+	digits := func(i int) (int, int, bool) {
+		// maxPrefix is the largest value fmt accepts before appending another digit.
+		const maxPrefix = 1_000_000
+		// Start with an empty field.
+		v := 0
+		// Consume only ASCII decimal digits.
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			// Reject an oversized prefix before multiplication can overflow.
+			if v > maxPrefix {
+				// Report the digit that exceeded the limit.
+				return 0, i, false
+			}
+			// Append the current digit.
+			v = v*10 + int(s[i]-'0')
+			// Advance to the next byte.
+			i++
+		}
+		// Return the field and the first byte after it.
+		return v, i, true
+	}
 	// index parses an explicit argument index [n] starting at s[i] == '['.
 	// It returns the one-based index and the position of the byte after ']'.
 	index := func(i int) (int, int, error) {
-		// j is the position of the byte after '['. v is the digit value.
-		j, v := i+1, 0
-		// Consume digits from the argument index in string s.
-		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			// Calculate the digit value.
-			v = v*10 + int(s[j]-'0')
-			// Advance to the next byte.
-			j++
-		}
+		// Parse the digits after the opening bracket.
+		v, j, ok := digits(i + 1)
 		// Check for malformed argument index.
 		switch {
+		case !ok:
+			// Reject indexes that fmt cannot parse.
+			return 0, 0, invalid("argument index too large at offset %d", i)
 		// malformed, because j == i+1 (i.e. no digits), j >= len(s) (i.e. no ']'),
 		// or s[j] != ']' (i.e. not the end of the argument index).
 		case j == i+1 || j >= len(s) || s[j] != ']':
+			// Require at least one digit and a closing bracket.
 			return 0, 0, invalid("malformed argument index at offset %d", i)
 		// malformed, because v == 0 (i.e. the argument index is 0).
 		case v == 0:
+			// Explicit indexes are one-based.
 			return 0, 0, invalid("argument index 0 at offset %d", i)
 		}
 		// Return the argument index and the position of the byte after ']'.
@@ -112,16 +134,18 @@ func CountArgs(s string) (int, error) {
 		}
 		// Skip flags.
 		for i < len(s) && strings.IndexByte("+-# 0", s[i]) >= 0 {
+			// Advance past the current flag.
 			i++
 		}
 		// Explicit argument index before the width, e.g. %[2]d or %[1]*d.
-		afterIndex = false // Is set to true if the item has an argument index.
+		afterIndex := false // Set when the current directive has a pending index.
 		// If the verb starts with an explicit argument index, parse it.
 		if i < len(s) && s[i] == '[' {
 			// Parse the argument index.
 			v, j, e := index(i)
 			// Return an error if the argument index is malformed.
 			if e != nil {
+				// Forward the index error.
 				return 0, e
 			}
 			// The index itself consumes no argument and does not update n;
@@ -145,18 +169,20 @@ func CountArgs(s string) (int, error) {
 			// Set afterIndex to false because the item consumes an additional argument.
 			afterIndex = false
 		} else {
-			// Otherwise, skip digits; w is the position of the first
-			// width digit, if a width is present.
-			w := i
-			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-				i++
+			// Scan the optional literal width.
+			_, j, ok := digits(i)
+			// Check fmt's numeric limit even though the width consumes no argument.
+			if !ok {
+				// Report the start of the oversized width.
+				return 0, invalid("width too large at offset %d", i)
 			}
-			// A width after an argument index, e.g. "%[3]2d", is
-			// rendered as %!(BADINDEX) by fmt. A missing width, e.g.
-			// "%[3]d", is valid.
-			if afterIndex && i > w {
-				return 0, invalid("width after argument index at offset %d", w)
+			// A literal width cannot follow an argument index, as in "%[3]2d".
+			if afterIndex && j > i {
+				// Report the misplaced width.
+				return 0, invalid("width after argument index at offset %d", i)
 			}
+			// Advance past the width, if any.
+			i = j
 		}
 		// Precision; a precision of * consumes an additional argument.
 		// The i+1 < len(s) check mirrors fmt: in "%." the '.' is the verb
@@ -175,6 +201,7 @@ func CountArgs(s string) (int, error) {
 				v, j, e := index(i)
 				// Return an error if the argument index is malformed.
 				if e != nil {
+					// Forward the index error.
 					return 0, e
 				}
 				// The index itself consumes no argument and does not update n;
@@ -198,10 +225,16 @@ func CountArgs(s string) (int, error) {
 				i++
 				// Set afterIndex to false because the item consumes an additional argument.
 				afterIndex = false
-			} else { // Otherwise, skip digits.
-				for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-					i++
+			} else {
+				// Scan the optional literal precision.
+				_, j, ok := digits(i)
+				// Check fmt's numeric limit even though the precision consumes no argument.
+				if !ok {
+					// Report the start of the oversized precision.
+					return 0, invalid("precision too large at offset %d", i)
 				}
+				// Advance past the precision, if any.
+				i = j
 			}
 		}
 		// The verb may have its own explicit argument index [n], which
@@ -224,6 +257,7 @@ func CountArgs(s string) (int, error) {
 			v, j, e := index(i)
 			// Return an error if the argument index is malformed.
 			if e != nil {
+				// Forward the index error.
 				return 0, e
 			}
 			// argNum is the index of the parsed argument, as tracked by fmt.
@@ -245,5 +279,6 @@ func CountArgs(s string) (int, error) {
 			argNum++
 		}
 	}
+	// Return the highest argument position consumed by the format.
 	return n, nil
 }
