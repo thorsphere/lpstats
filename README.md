@@ -9,12 +9,16 @@
 
 A lightweight Go package for simple mathematical and statistical calculations. It provides generic functions for computing mean, variance, and other common statistical operations with support for both integer and floating-point types.
 
+---
+
 ## Features
 
 - **Simple API**: No configuration required, just function calls
 - **Type Flexible**: Support for integer and floating-point types via Go generics
 - **Tested**: Comprehensive unit test coverage
 - **Minimal Dependencies**: Only depends on the [Go Standard Library](https://pkg.go.dev/std) and [tserr](https://github.com/thorsphere/tserr) for error handling
+
+---
 
 ## Installation
 
@@ -30,31 +34,38 @@ Import in your Go code:
 import "github.com/thorsphere/lpstats"
 ```
 
+---
+
 ## Requirements
 
-- Go 1.26 or higher (uses generic types)
+- Go 1.27 or later, as specified in [`go.mod`](go.mod).
+
+---
 
 ## Type Constraints
 
-Most functions use Go generics with type constraints defined in [constraints.go](constraints.go). The main constraints are:
+Most functions use Go generics with type constraints defined in [constraints.go](constraints.go). Named types are accepted when their underlying type satisfies the constraint.
 
-- **`Number`**: All number types (int, uint, float, etc.)  
+- **`Number`**: Integer and floating-point types, excluding `uintptr` and complex types.\
   Example: `func Abs[T Number](a T) T`
 
-- **`Signed`**: Signed number types (int, float)  
+- **`Signed`**: Signed integer and floating-point types.\
   Example: `func Sign[T Signed](a T) T`
 
-- **`Integer`**: Signed and unsigned integer types; used as a building block for `Number`  
-  Example: `func VarianceN[T Uinteger](n T) float64` uses `Uinteger`, a subset
+- **`Integer`**: The union of `SignedInteger` and `UnsignedInteger`, excluding `uintptr`.
 
-- **`Sinteger`**: Signed integer types (int, int8, int16, etc.)  
-  Example: `func EqualS[T Sinteger](x, y []T) error`
+- **`SignedInteger`**: Signed integer types (`int`, `int8`, `int16`, `int32`, `int64`).\
+  Example: `func EqualS[T SignedInteger](x, y []T) error`
 
-- **`Uinteger`**: Unsigned integer types (uint, uint8, uint16, etc.)  
-  Example: `func VarianceN[T Uinteger](n T) float64`
+- **`UnsignedInteger`**: Unsigned integer types (`uint`, `uint8`, `uint16`, `uint32`, `uint64`), excluding `uintptr`.\
+  Example: `func VarianceN[T UnsignedInteger](n T) float64`
 
-- **`Floating`**: Floating-point types (float32, float64)  
-  Example: `func NearEqual[T Floating](a, b, maxDiff T) bool`
+- **`Float`**: Floating-point types (`float32`, `float64`).\
+  Example: `func NearEqual[T Float](a, b, maxDiff T) bool`
+
+**Migrating from the previous major version:** Replace `Sinteger` with `SignedInteger`, `Uinteger` with `UnsignedInteger`, and `Floating` with `Float` in your own generic declarations. The accepted types are unchanged, so ordinary calls to library functions need no changes for these renames.
+
+---
 
 ## API Reference
 
@@ -63,35 +74,36 @@ Most functions use Go generics with type constraints defined in [constraints.go]
 - **Absolute value**: `Abs()` - returns the absolute value of a number
 - **Sign**: `Sign()` - returns the sign of a number
 - **Square**: `Square()` - returns the square of a number as `float64`
-- **Sum**: `Sum()` - calculates the sum of values
+- **Sum**: `Sum()` - returns the sum of a slice as `float64`
 
 ### Statistics
 
-- **Arithmetic mean**: `ArithmeticMean()` - calculates the arithmetic mean of a discrete value array
-- **Expected value (uniform)**: `ExpectedValueU()` - calculates the expected value for a uniform distribution in interval [a,b]
-- **Variance**: `Variance()` - calculates the population variance of a discrete value array
-- **Variance (uniform)**: `VarianceU()` - calculates the variance of a uniform distribution in interval [a,b]
-- **N-sided die variance**: `VarianceN()` - calculates the variance of an n-sided die
+- **Arithmetic mean**: `ArithmeticMean()` - returns the mean of a slice as `float64`
+- **Expected value (uniform)**: `ExpectedValueU()` - returns the midpoint of a continuous uniform interval
+- **Variance**: `Variance()` - returns the population variance as `float64`, dividing by the number of values, not one less
+- **Variance (uniform)**: `VarianceU()` - returns the variance of a continuous uniform interval
+- **N-sided die variance**: `VarianceN()` - returns the variance of a fair die with discrete faces numbered 1 through n
+
+`Sum()`, `ArithmeticMean()`, and `Variance()` return zero and an error for nil or empty slices.
 
 ### Comparison
 
-- **Equal for slices**: `EqualS()` - equality check for slices of signed integers
-- **Near equal**: `NearEqual()` - near equality for floating-point types
-- **Equal for float pointers**: `NearEqualFloatPtr()` - approximate equality check for pointers to float values
-- **Equal for string pointers**: `EqualStrPtr()` - nil-safe equality check for pointers to strings
-- **Equal for string maps**: `EqualStrMaps()` - nil-safe equality check for maps of strings
+- **Equal for slices**: `EqualS()` - returns nil when two non-nil signed integer slices contain the same elements in order, including two empty slices; otherwise returns an error
+- **Near equal**: `NearEqual()` - compares the absolute difference against the magnitude of the tolerance, including the boundary
+- **Equal for float pointers**: `NearEqualFloatPtr()` - two nil pointers compare equal, and exactly one nil pointer compares unequal; non-nil values use `NearEqual()`
+- **Equal for string pointers**: `EqualStrPtr()` - uses the same nil rules and compares the pointed-to strings
+- **Equal for string maps**: `EqualStrMaps()` - compares key-value pairs and treats nil and empty maps as equal
 
 ### Pointer & String Utilities
 
-- **Pointer to number**: `PtrFloat()` - returns a pointer to a number
-- **Copy number pointer**: `CopyFloatPtr()` - returns a copy of a pointer to a number; nil safe
-- **Format float pointer**: `FmtFloatPtr()` - formats a pointer to a number as a string with a specified number of decimal places (clamped); returns `"nil"` for nil pointers
-- **Pointer to string**: `PtrStr()` - returns a pointer to a string
-- **Copy string pointer**: `CopyStrPtr()` - returns a copy of a pointer to a string; nil safe
-- **Count format arguments**: `CountArgs()` - returns the number of arguments a format string requires for fmt functions (e.g. `Sprintf`); returns an error for malformed format strings
+- **Pointer to float**: `PtrFloat()` - returns a pointer to an independent copy of a floating-point value
+- **Copy float pointer**: `CopyFloatPtr()` - copies the pointed-to value into independent storage; returns nil for nil pointers
+- **Format float pointer**: `FmtFloatPtr()` - formats the pointed-to value with 0 to 10 decimal places (clamps the requested precision); returns `"nil"` for nil pointers
+- **Pointer to string**: `PtrStr()` - returns a pointer to an independent copy of a string
+- **Copy string pointer**: `CopyStrPtr()` - copies the pointed-to string into independent storage; returns nil for nil pointers
+- **Count format arguments**: `CountArgs()` - returns the highest one-based argument position consumed by a `fmt` format string: `%[3]d` yields 3, `%*.*f` yields 3, and `%%` yields 0. It returns zero and an error for detected syntax errors but does not validate argument types.
 
-> **Note:** Functions like `ArithmeticMean()`, `Sum()`, and `Variance()` return an error when the input slice is empty.
-
+---
 
 ## Quick Start
 
@@ -102,66 +114,56 @@ package main
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/thorsphere/lpstats"
 )
 
 func main() {
-	// Work with different numeric types
-	intSlice := []int{1, 2, 3, 4, 5, 6}
-	floatSlice := []float64{1.1, 2.1, 3.1, 4.1, 5.1, 6.1}
-	dieSize := uint(6)
-
-	// Calculate arithmetic mean
-	intMean, _ := lpstats.ArithmeticMean(intSlice)
-	floatMean, _ := lpstats.ArithmeticMean(floatSlice)
-
-	// Calculate population variance
-	intVariance, _ := lpstats.Variance(intSlice)
-	floatVariance, _ := lpstats.Variance(floatSlice)
-
-	fmt.Printf("Integer slice - Mean: %.2f, Variance: %.2f\n", intMean, intVariance)
-	fmt.Printf("Float slice   - Mean: %.2f, Variance: %.2f\n", floatMean, floatVariance)
-
-	// Variance for uniform distribution (e.g., dice)
-	diceVariance := lpstats.VarianceN(dieSize)
-	fmt.Printf("Variance of a %d-sided die: %.4f\n", dieSize, diceVariance)
-
-	// Expected value and variance for a uniform distribution in [1, 6]
-	fmt.Printf("Expected value [1,6]: %.2f\n", lpstats.ExpectedValueU(1, 6))
-	fmt.Printf("Variance [1,6]: %.2f\n", lpstats.VarianceU(1, 6))
+	values := []int{1, 2, 3, 4, 5, 6} // A []float64 works here too.
+	mean, err := lpstats.ArithmeticMean(values)
+	if err != nil {
+		log.Fatal(err)
+	}
+	variance, err := lpstats.Variance(values)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Mean: %.2f, population variance: %.4f\n", mean, variance)
+	fmt.Printf("Fair six-sided die variance: %.4f\n", lpstats.VarianceN(uint(6)))
+	fmt.Printf("Continuous uniform variance on [1, 6]: %.4f\n", lpstats.VarianceU(1, 6))
 }
 ```
 
-Run in [Go Playground](https://go.dev/play/p/WuhNz-TENCw)
+The slice contains each face of a fair six-sided die once, so its population variance matches the die's variance. A continuous uniform distribution on the same interval has a different variance.
+
+---
 
 ## Known Limitations
 
-- Calculations use floating-point arithmetic and are not suitable for arbitrary precision fixed-point decimal arithmetic
-- For very large datasets, consider memory and performance implications
+- Functions that calculate in `float64` can lose precision for large integers or overflow on large magnitudes. They are not suitable for exact decimal arithmetic.
+- `Sum()`, `ArithmeticMean()`, and `Variance()` take slices, not streams. `Variance()` makes two passes over its input.
+
+---
 
 ## Documentation & Resources
 
 - [Go Package Documentation](https://pkg.go.dev/github.com/thorsphere/lpstats) — Complete API reference
 - [Open Source Insights](https://deps.dev/go/github.com%2Fthorsphere%2Flpstats) — Dependency analysis
 
+---
+
 ## ⚖️ License & Commercial Usage
 
-Copyright (c) 2023-2026 thorsphere. All rights reserved.
+Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
 
-This project is licensed under the **Functional Source License v1.1 (FSL-1.1-ALv2)**. 
-
-* The use, modification, and redistribution of this Go package is completely free for private, educational, non-commercial, and internal purposes. 
-* If you are a company or institution looking to use this package in a commercial product, service, or business environment, you must secure a commercial license.
-* Each version of this software automatically converts to the fully open-source Apache License, Version 2.0 on the second anniversary of its release.
-
-For full details, please see the [LICENSE](LICENSE.md) file.
+This project is publicly available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md) (`PolyForm-Noncommercial-1.0.0`). That license permits noncommercial purposes and certain uses by qualifying organizations. If your intended use is not permitted by the public license, contact thorsphere for a separate license.
 
 ### 💼 Commercial Licensing & Inquiries
 
-To purchase a commercial license or discuss support options, please reach out directly:
+To purchase a commercial license or discuss custom terms, please reach out directly:
 
-* 📩 **Contact:** business at thorsphere dot com
-* 💬 **Response Time:** Usually within a couple of business days.
+- 📩 **Contact:** business at thorsphere dot com
+- 💬 **Response Time:** Usually within a couple of business days.
 
 *Please include your company name and a brief overview of your use case so I can provide the right licensing details.*
