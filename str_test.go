@@ -1,25 +1,35 @@
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 package lpstats_test
 
+// Import packages
 import (
-	"fmt"
-	"testing"
+	"fmt"     // Import the fmt package for formatting test diagnostics.
+	"testing" // Import the testing package for unit tests.
 
-	"github.com/thorsphere/lpstats"
-	"github.com/thorsphere/tserr"
+	"github.com/thorsphere/lpstats" // Import the lpstats package to test its public API.
+	"github.com/thorsphere/tserr"   // Import the tserr package for test errors.
 )
 
 // TestCopyStrPtr tests the returned value of CopyStrPtr for a non-nil pointer to a string.
 func TestCopyStrPtr(t *testing.T) {
 	// Test with a non-nil pointer
 	ptr := lpstats.PtrStr("GDP Growth Rate")
-	// Call CopyFloatPtr with the pointer and store the result
+	// Copy the string pointer.
 	result := lpstats.CopyStrPtr(ptr)
+	// A copy of a non-nil pointer must not be nil.
+	if result == nil {
+		// Stop before dereferencing the result.
+		t.Fatal("CopyStrPtr returned nil for a non-nil pointer")
+	}
 	// If the result does not equal the expected value, the test fails
 	if *result != *ptr {
-		t.Error(tserr.EqualStr(&tserr.EqualStrArgs{Var: "CopyFloatPtr", Actual: *result, Want: *ptr}))
+		// Report the value returned by CopyStrPtr.
+		t.Error(tserr.EqualStr(&tserr.EqualStrArgs{Var: "CopyStrPtr", Actual: *result, Want: *ptr}))
 	}
 	// If the result is not a deep copy of the pointer, the test fails
 	if result == ptr {
@@ -31,11 +41,11 @@ func TestCopyStrPtr(t *testing.T) {
 func TestCopyStrPtrNil(t *testing.T) {
 	// Test with a nil pointer
 	var ptr *string = nil
-	// Call CopyFloatPtr with the pointer and store the result
+	// Copy the nil string pointer.
 	result := lpstats.CopyStrPtr(ptr)
 	// If the result does not equal the expected value, the test fails
 	if result != nil {
-		t.Error(tserr.NilExpected("CopyStrPtr"))
+		t.Error(tserr.NilExpected(&tserr.NilExpectedArgs{Op: "CopyStrPtr"}))
 	}
 }
 
@@ -43,10 +53,8 @@ func TestCopyStrPtrNil(t *testing.T) {
 // number of arguments with the wanted number w. The test fails, if CountArgs
 // returns an error or a number of arguments not equal to w.
 func testCountArgs(t *testing.T, f string, w int) {
-	// Panic if t is nil
-	if t == nil {
-		panic(tserr.NilPtr())
-	}
+	// Attribute failures to the caller.
+	t.Helper()
 	// Call CountArgs with the format string and store the result
 	r, e := lpstats.CountArgs(f)
 	// The test fails, if CountArgs returns an error
@@ -73,7 +81,10 @@ func TestCountArgs(t *testing.T) {
 		{"no verbs", 0},
 		{"100%%", 0},
 		{"a%%b%%c", 0},
-		{"%5%", 0}, // a verb of % consumes no argument
+		{"%5%", 0},      // a verb of % consumes no argument
+		{"%*.*%", 2},    // stars still consume arguments before a percent verb
+		{"%[3]%", 0},    // an index alone consumes no argument
+		{"%[3]% %d", 3}, // an index on a percent verb resets the argument cursor
 		// Simple verbs
 		{"%d", 1},
 		{"%v %v", 2},
@@ -83,6 +94,7 @@ func TestCountArgs(t *testing.T) {
 		{"%+d %#x % d", 3},
 		{"%9.2f", 1},
 		{"%9.f", 1}, // precision 0
+		{"%10000009.10000009f", 1},
 		// Width and precision of * consume an additional argument
 		{"%*d", 2},
 		{"%.*f", 2},
@@ -90,6 +102,9 @@ func TestCountArgs(t *testing.T) {
 		{"%-*d", 2},
 		// Explicit argument indexes
 		{"%[1]d", 1},
+		{"%[0002]d", 2},
+		// fmt accepts this boundary index.
+		{"%[10000009]d", 10000009},
 		{"%[1]d %[1]s", 1}, // the same argument is used twice
 		{"%[2]d %[1]d", 2}, // reordered
 		{"%[2]d %d", 3},    // after [2], the next verb uses argument 3
@@ -123,8 +138,7 @@ func TestCountArgs(t *testing.T) {
 	}
 }
 
-// TestCountArgsErr tests the returned value of CountArgs for invalid format strings.
-// It fails, if CountArgs does not return an error.
+// TestCountArgsErr verifies that CountArgs returns zero and an error for invalid format strings.
 func TestCountArgsErr(t *testing.T) {
 	// Table of test cases with invalid format strings f
 	tests := []struct {
@@ -150,16 +164,25 @@ func TestCountArgsErr(t *testing.T) {
 		{"%[3]2d"},
 		{"%[3].2d"},
 		{"%[3].d"},
+		// Numeric fields that exceed the fmt parser's limit.
+		{"%[10000010]d"},
+		{"%[18446744073709551617]d"}, // would wrap to 1 without a guard
+		{"%.[10000010]*f"},
+		{"%5[10000010]d"},
+		{"%10000010d"},
+		{"%.10000010f"},
+		{"%d %10000010d"}, // a later error discards the partial count
 		// Malformed index in every position
 		{"%[1]d %[d"},
 	}
 	// Iterate over the test cases
 	for _, tt := range tests {
 		// Call CountArgs with the invalid format string
-		_, e := lpstats.CountArgs(tt.f)
-		// The test fails, if CountArgs does not return an error
-		if e == nil {
-			t.Error(tserr.NilFailed("CountArgs(" + tt.f + ")"))
+		r, e := lpstats.CountArgs(tt.f)
+		// Check that invalid formats do not return a count.
+		if r != 0 || e == nil {
+			// Report both results to distinguish a partial count from a missing error.
+			t.Errorf("CountArgs(%q) = (%d, %v); want (0, non-nil error)", tt.f, r, e)
 		}
 	}
 }
