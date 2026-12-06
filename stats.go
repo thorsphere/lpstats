@@ -1,38 +1,45 @@
+// Required Notice: Copyright (c) 2023-2026 thorsphere (https://thorsphere.com)
+//
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Use is governed by the PolyForm Noncommercial License 1.0.0 that can be
+// found in the LICENSE.md file. Any use not permitted by the license requires a separate license.
+
 // Package lpstats provides mathematical and statistical utilities for Go.
 //
-// This package offers a collection of generic functions for performing common
-// mathematical operations and statistical calculations on numeric types
-// (integers and floats). Type constraints are defined in constraints.go.
+// Generic numeric functions accept integers, floating-point values, or both,
+// depending on the function's type constraint. [Number] includes named types
+// with a supported underlying type, but excludes uintptr and complex types.
 //
-// Basic Math:
-//   - Abs: Absolute value
-//   - Sign: Sign determination
-//   - Square: Squaring a number
+// # Basic math
 //
-// Aggregate Operations:
-//   - Sum: Sum of elements (returns error if slice is empty)
-//   - ArithmeticMean: Arithmetic mean of a discrete value array (returns error if slice is empty)
-//   - ExpectedValueU: Expected value for a uniform distribution in interval [a,b]
-//   - Variance: Population variance of a discrete value array (returns error if slice is empty)
-//   - VarianceU: Variance of a uniform distribution in interval [a,b]
-//   - VarianceN: Variance of an n-sided die
+// [Abs] returns an absolute value, [Sign] reports the sign of a number, and
+// [Square] returns its square as float64.
 //
-// Comparison:
-//   - EqualS: Equality check for slices of signed integers
-//   - NearEqual: Near equality for floating-point types
-//   - NearEqualFloatPtr: Near equality check for pointers to floating-point values
-//   - EqualStrPtr: Nil-safe equality check for pointers to strings
-//   - EqualStrMaps: Nil-safe equality check for maps of strings
+// # Aggregation and statistics
 //
-// Pointer & String Utilities:
-//   - FmtFloatPtr: Format a pointer to a number as a string with a specified precision (clamped)
-//   - PtrFloat: Returns a pointer to a number
-//   - CopyFloatPtr: Returns a copy of a pointer to a number (nil if nil)
-//   - PtrStr: Returns a pointer to a string
-//   - CopyStrPtr: Returns a copy of a pointer to a string (nil if nil)
-//   - CountArgs: Number of arguments required by a format string (returns error if malformed)
+// [Sum], [ArithmeticMean], and [Variance] operate on slices and return zero
+// and an error for nil or empty input. They compute in float64, so large
+// integers may lose precision. [Variance] computes population variance.
 //
-// Copyright (c) 2023-2026 thorsphere.
-// All Rights Reserved. Use is governed by the Functional Source License v1.1
-// (FSL-1.1-ALv2) that can be found in the LICENSE file.
+// [ExpectedValueU] and [VarianceU] describe a continuous uniform distribution
+// between two endpoints. [VarianceN] gives the variance of a fair n-sided die.
+//
+// # Comparisons
+//
+// [EqualS] returns an error unless two non-nil slices of signed integers have
+// the same elements in order. [NearEqual] compares floating-point values with
+// an inclusive absolute tolerance. [NearEqualFloatPtr] and [EqualStrPtr] treat
+// two nil pointers as equal. [EqualStrMaps] treats nil and empty maps as equal.
+//
+// # Pointer and string utilities
+//
+// [PtrFloat] and [PtrStr] return pointers to copies of values. [CopyFloatPtr]
+// and [CopyStrPtr] preserve nil and otherwise copy the value into independent
+// storage. [FmtFloatPtr] formats a floating-point value through a pointer and
+// clamps the requested precision to 0–10 decimal places.
+//
+// [CountArgs] reports the highest one-based argument position consumed by a
+// fmt format string, or zero if none are consumed. It accounts for explicit
+// indexes and * width or precision, and returns an error for detected syntax
+// errors without validating argument types.
 package lpstats
